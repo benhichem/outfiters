@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OUTFITERS — Flow</title>
+<link rel="stylesheet" href="styles.css" />
+<style>
+  html, body, #root { margin: 0; padding: 0; height: 100%; }
+  body { background: #f0eee9; font-family: 'Inter', -apple-system, sans-serif; }
+  .of-frame {
+    width: 100%; height: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--bg, #F7F5F1);
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+  /* Tweaks panel */
+  .tweaks {
+    position: fixed; bottom: 20px; right: 20px;
+    width: 260px;
+    background: #FBFAF7;
+    border: 1px solid #E8E4DC;
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.06);
+    font-family: 'Inter', sans-serif;
+    z-index: 9999;
+    overflow: hidden;
+  }
+  .tweaks__head {
+    padding: 12px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #E8E4DC;
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #8A847A; font-weight: 500;
+  }
+  .tweaks__body { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .tweaks__row { display: flex; flex-direction: column; gap: 6px; }
+  .tweaks__label { font-size: 11px; color: #8A847A; letter-spacing: 0.05em; text-transform: uppercase; }
+  .tweaks__swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tweaks__swatch {
+    width: 24px; height: 24px; border-radius: 999px; cursor: pointer;
+    border: 2px solid transparent; transition: all 0.12s;
+  }
+  .tweaks__swatch--on { border-color: #1A1917; transform: scale(1.08); }
+  .tweaks__seg {
+    display: inline-flex; background: #F7F5F1; border: 1px solid #E8E4DC;
+    border-radius: 999px; padding: 2px;
+  }
+  .tweaks__seg button {
+    padding: 5px 12px; border-radius: 999px; border: none; background: transparent;
+    font-size: 11px; color: #8A847A; cursor: pointer; font-weight: 500;
+  }
+  .tweaks__seg button.on { background: #1A1917; color: #FBFAF7; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script src="data.js"></script>
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="components.jsx"></script>
+<script type="text/babel" src="auth.jsx"></script>
+<script type="text/babel" src="wardrobe.jsx"></script>
+<script type="text/babel" src="builder.jsx"></script>
+<script type="text/babel" src="outfits.jsx"></script>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const TWEAKS = /*EDITMODE-BEGIN*/{
+  "accent": "clay",
+  "density": "comfy"
+}/*EDITMODE-END*/;
+
+const ACCENTS = {
+  clay:     { name: 'Clay',    hex: '#B96A4A', soft: '#F2E4DC' },
+  forest:   { name: 'Forest',  hex: '#3E4A3B', soft: '#E0E3D9' },
+  ink:      { name: 'Ink',     hex: '#1A1917', soft: '#E6E4DF' },
+  denim:    { name: 'Denim',   hex: '#4A6077', soft: '#D9E1E9' },
+  plum:     { name: 'Plum',    hex: '#6E4458', soft: '#E8DDE2' },
+  ochre:    { name: 'Ochre',   hex: '#B88A35', soft: '#F0E6CD' },
+};
+
+// ─────────────────────────────────────────────
+// App — single clickable prototype instance.
+// Pages: auth → wardrobe → builder → outfits
+function App({ initialPage, initialAddOpen, initialPickerCat, initialSlots, initialOutfitName, initialDetailId, showTweaks }) {
+  const [page, setPage] = useState(initialPage || 'auth');
+  const [items, setItems] = useState(() => [...window.OF_SEED_ITEMS]);
+  const [outfits, setOutfits] = useState(() => [...window.OF_SEED_OUTFITS]);
+  const [addOpen, setAddOpen] = useState(!!initialAddOpen);
+  const [pickerCat, setPickerCat] = useState(initialPickerCat || null);
+  const [slots, setSlots] = useState(initialSlots || { top: null, bottom: null, shoes: null, outerwear: null, accessory: null });
+  const [outfitName, setOutfitName] = useState(initialOutfitName || '');
+  const [editingId, setEditingId] = useState(null);
+  const [tweaks, setTweaks] = useState(TWEAKS);
+
+  // Apply accent color live
+  useEffect(() => {
+    const a = ACCENTS[tweaks.accent] || ACCENTS.clay;
+    const root = document.documentElement;
+    root.style.setProperty('--accent', a.hex);
+    root.style.setProperty('--accent-soft', a.soft);
+  }, [tweaks.accent]);
+
+  // Tweaks bridge
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.data?.type === '__activate_edit_mode') setTweaksVisible(true);
+      if (e.data?.type === '__deactivate_edit_mode') setTweaksVisible(false);
+    };
+    window.addEventListener('message', handler);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', handler);
+  }, []);
+  const [tweaksVisible, setTweaksVisible] = useState(!!showTweaks);
+
+  const updateTweak = (k, v) => {
+    const next = { ...tweaks, [k]: v };
+    setTweaks(next);
+    window.parent.postMessage({ type: '__edit_mode_set_keys', edits: next }, '*');
+  };
+
+  const handleAdd = (item) => setItems(prev => [item, ...prev]);
+  const handleDelete = (id) => {
+    setItems(prev => prev.filter(i => i.id !== id));
+    // also clear from any outfit slots
+    setOutfits(prev => prev.map(o => ({
+      ...o,
+      slots: Object.fromEntries(Object.entries(o.slots).map(([k, v]) => [k, v === id ? null : v]))
+    })));
+  };
+
+  const handleSaveOutfit = () => {
+    if (editingId) {
+      setOutfits(prev => prev.map(o => o.id === editingId ? { ...o, name: outfitName, slots: { ...slots } } : o));
+    } else {
+      if (outfits.length >= 3) return;
+      setOutfits(prev => [...prev, {
+        id: 'o' + Date.now(),
+        name: outfitName || 'Untitled',
+        date: 'Today',
+        slots: { ...slots },
+      }]);
+    }
+    setPage('outfits');
+    setSlots({ top: null, bottom: null, shoes: null, outerwear: null, accessory: null });
+    setOutfitName('');
+    setEditingId(null);
+  };
+
+  const handleEdit = (outfit) => {
+    setSlots({ ...outfit.slots });
+    setOutfitName(outfit.name);
+    setEditingId(outfit.id);
+    setPage('builder');
+  };
+
+  const handleNewOutfit = () => {
+    setSlots({ top: null, bottom: null, shoes: null, outerwear: null, accessory: null });
+    setOutfitName('');
+    setEditingId(null);
+    setPage('builder');
+  };
+
+  const density = tweaks.density || 'comfy';
+
+  return (
+    <div className="of-frame" data-density={density}>
+      {page === 'auth' && (
+        <window.AuthPage onSignIn={() => setPage('wardrobe')} compact />
+      )}
+      {page === 'wardrobe' && (
+        <window.WardrobePage
+          items={items}
+          onAdd={handleAdd}
+          onDelete={handleDelete}
+          onNav={setPage}
+          onSignOut={() => setPage('auth')}
+          onOpenAdd={() => setAddOpen(true)}
+          addOpen={addOpen}
+          onCloseAdd={() => setAddOpen(false)}
+        />
+      )}
+      {page === 'builder' && (
+        <window.BuilderPage
+          items={items}
+          outfits={outfits}
+          onNav={setPage}
+          onSignOut={() => setPage('auth')}
+          onSave={handleSaveOutfit}
+          pickerCat={pickerCat}
+          setPickerCat={setPickerCat}
+          slots={slots}
+          setSlots={setSlots}
+          outfitName={outfitName}
+          setOutfitName={setOutfitName}
+          editingId={editingId}
+          setEditingId={setEditingId}
+        />
+      )}
+      {page === 'outfits' && (
+        <window.OutfitsPage
+          outfits={outfits}
+          items={items}
+          onNav={setPage}
+          onSignOut={() => setPage('auth')}
+          onEdit={handleEdit}
+          onDelete={(id) => setOutfits(prev => prev.filter(o => o.id !== id))}
+          onNew={handleNewOutfit}
+          initialDetailId={initialDetailId}
+        />
+      )}
+
+      {tweaksVisible && (
+        <div className="tweaks" onClick={e => e.stopPropagation()}>
+          <div className="tweaks__head">
+            <span>Tweaks</span>
+            <span style={{ color: '#B8B2A7', fontSize: 10 }}>OUTFITERS</span>
+          </div>
+          <div className="tweaks__body">
+            <div className="tweaks__row">
+              <div className="tweaks__label">Accent</div>
+              <div className="tweaks__swatches">
+                {Object.entries(ACCENTS).map(([id, a]) => (
+                  <div
+                    key={id}
+                    className={'tweaks__swatch' + (tweaks.accent === id ? ' tweaks__swatch--on' : '')}
+                    onClick={() => updateTweak('accent', id)}
+                    style={{ background: a.hex }}
+                    title={a.name}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="tweaks__row">
+              <div className="tweaks__label">Density</div>
+              <div className="tweaks__seg">
+                {['comfy', 'compact'].map(d => (
+                  <button key={d} className={tweaks.density === d ? 'on' : ''} onClick={() => updateTweak('density', d)}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
+// Root — design canvas with flow overview + fullscreen prototype
+
+function Root() {
+  const { DesignCanvas, DCSection, DCArtboard, DCPostIt } = window;
+
+  return (
+    <DesignCanvas>
+      {/* 0 · Full clickable prototype */}
+      <DCSection id="prototype" title="Clickable prototype" subtitle="Start at sign-in. Click around — everything wires together. Expand a frame to focus.">
+        <DCArtboard id="flow" label="Complete app · start at Auth" width={1280} height={800}>
+          <App initialPage="auth" />
+        </DCArtboard>
+      </DCSection>
+
+      {/* 1 · Auth */}
+      <DCSection id="auth" title="01 · Landing + Auth" subtitle="Editorial split — brand on the left, credentials on the right. Toggle between sign up and sign in.">
+        <DCArtboard id="auth-signup" label="A · Create account" width={1280} height={800}>
+          <App initialPage="auth" />
+        </DCArtboard>
+      </DCSection>
+
+      {/* 2 · Wardrobe */}
+      <DCSection id="wardrobe" title="02 · Wardrobe" subtitle="The archive. Grid of pieces with a 20-item ceiling, filterable by category. 'Add item' opens the upload modal.">
+        <DCArtboard id="wardrobe-main" label="A · Grid view" width={1280} height={800}>
+          <App initialPage="wardrobe" />
+        </DCArtboard>
+        <DCArtboard id="wardrobe-add" label="B · Add Item modal" width={1280} height={800}>
+          <App initialPage="wardrobe" initialAddOpen />
+        </DCArtboard>
+      </DCSection>
+
+      {/* 3 · Builder */}
+      <DCSection id="builder" title="03 · Outfit Builder" subtitle="Five category slots + details sidebar. Click a slot to pick a piece from your wardrobe. 3-outfit ceiling enforced on save.">
+        <DCArtboard id="builder-empty" label="A · Empty slots" width={1280} height={800}>
+          <App initialPage="builder" />
+        </DCArtboard>
+        <DCArtboard id="builder-filled" label="B · In progress" width={1280} height={800}>
+          <App
+            initialPage="builder"
+            initialOutfitName="Friday dinner"
+            initialSlots={{
+              top: 'i4',
+              bottom: 'i7',
+              shoes: 'i9',
+              outerwear: 'i12',
+              accessory: null,
+            }}
+          />
+        </DCArtboard>
+        <DCArtboard id="builder-picker" label="C · Picker modal" width={1280} height={800}>
+          <App
+            initialPage="builder"
+            initialPickerCat="shoes"
+            initialOutfitName="Friday dinner"
+            initialSlots={{
+              top: 'i4',
+              bottom: 'i7',
+              shoes: null,
+              outerwear: 'i12',
+              accessory: null,
+            }}
+          />
+        </DCArtboard>
+      </DCSection>
+
+      {/* 4 · Outfits */}
+      <DCSection id="outfits" title="04 · My Outfits" subtitle="Saved looks. Each card previews all five slots. Click any card to open the detail modal.">
+        <DCArtboard id="outfits-main" label="A · Gallery" width={1280} height={800}>
+          <App initialPage="outfits" />
+        </DCArtboard>
+        <DCArtboard id="outfits-detail" label="B · Outfit detail modal" width={1280} height={800}>
+          <App initialPage="outfits" initialDetailId="o1" />
+        </DCArtboard>
+      </DCSection>
+
+      <DCPostIt top={40} left={40}>
+        OUTFITERS · v1
+        {'\n\n'}
+        Aesthetic: editorial, warm neutrals, one accent (clay).
+        Instrument Serif for display, Inter for UI.
+        {'\n\n'}
+        Flow: Auth → Wardrobe → Builder → Outfits. Nav persists from Wardrobe onward. Caps enforced (20 items, 3 outfits).
+        {'\n\n'}
+        Tweaks: accent color (6), density. Toggle from toolbar.
+      </DCPostIt>
+    </DesignCanvas>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+</script>
+
+</body>
+</html>

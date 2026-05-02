@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>OUTFITERS — Live Outfit Preview Card</title>
+<link rel="stylesheet" href="styles.css" />
+<style>
+  html, body, #root { margin: 0; padding: 0; height: 100%; }
+  body { background: #f0eee9; font-family: 'Inter', sans-serif; }
+
+  /* ─────────────────────────────────────────────
+     Live Outfit Preview Card
+     ───────────────────────────────────────────── */
+  .lop {
+    width: 320px;
+    background: #F3EDDD;        /* linen / off-white */
+    border-radius: 20px;
+    border: 1px solid #E4DCCC;
+    box-shadow:
+      0 1px 2px rgba(26,25,23,.04),
+      0 18px 40px rgba(26,25,23,.06),
+      0 4px 12px rgba(26,25,23,.04);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-family: 'Inter', sans-serif;
+    color: #1A1917;
+  }
+
+  .lop__head {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid rgba(26,25,23,.06);
+    background: linear-gradient(180deg, #F7F1E1 0%, #F3EDDD 100%);
+  }
+  .lop__kicker {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8A847A;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+  .lop__live-dot {
+    width: 6px; height: 6px; border-radius: 999px;
+    background: #B96A4A;
+    box-shadow: 0 0 0 0 rgba(185,106,74,0.5);
+    animation: lop-pulse 2s ease-in-out infinite;
+  }
+  @keyframes lop-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(185,106,74,0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(185,106,74,0); }
+  }
+  .lop__name {
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-size: 28px;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    background: transparent;
+    border: none;
+    width: 100%;
+    color: #1A1917;
+    padding: 0;
+    outline: none;
+    border-bottom: 1px dashed transparent;
+    transition: border-color .15s;
+  }
+  .lop__name:focus {
+    border-bottom-color: rgba(185,106,74,0.5);
+  }
+  .lop__name::placeholder { color: rgba(26,25,23,.25); font-style: italic; }
+  .lop__sub {
+    margin-top: 4px;
+    font-size: 11px; color: #8A847A;
+    letter-spacing: 0.02em;
+  }
+
+  /* Flat-lay stack */
+  .lop__lay {
+    position: relative;
+    padding: 22px 28px 14px;
+    flex: 1;
+    min-height: 380px;
+  }
+  .lop__slot {
+    position: relative;
+    margin: -14px auto 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.4);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.5) inset,
+      0 1px 2px rgba(26,25,23,0.06),
+      0 6px 14px rgba(26,25,23,0.05);
+    transition: transform .25s cubic-bezier(.2,.7,.3,1);
+  }
+  .lop__slot:hover {
+    transform: translateY(-2px) rotate(var(--rot, 0deg));
+  }
+  .lop__slot--anim {
+    animation: lop-fadein .55s cubic-bezier(.2,.7,.3,1) both;
+  }
+  @keyframes lop-fadein {
+    from { opacity: 0; transform: translateY(8px) scale(.96) rotate(var(--rot, 0deg)); }
+    to   { opacity: 1; transform: translateY(0)   scale(1)    rotate(var(--rot, 0deg)); }
+  }
+  .lop__slot:first-child { margin-top: 0; }
+
+  /* Garment dimensions per category */
+  .lop__slot--outerwear { width: 240px; height: 140px; transform: rotate(-1.5deg); --rot: -1.5deg; z-index: 1; }
+  .lop__slot--top       { width: 200px; height: 110px; transform: rotate( 1deg);  --rot:  1deg;  z-index: 2; margin-left: 30px; }
+  .lop__slot--bottom    { width: 170px; height: 130px; transform: rotate(-0.5deg);--rot: -0.5deg;z-index: 3; margin-left: 14px; }
+  .lop__slot--shoes     { width: 140px; height: 70px;  transform: rotate( 2deg);  --rot:  2deg;  z-index: 4; margin-left: 50px; }
+  .lop__slot--accessory {
+    width: 76px; height: 76px;
+    border-radius: 999px;
+    position: absolute;
+    right: 22px; top: 110px;
+    transform: rotate(-4deg);
+    --rot: -4deg;
+    z-index: 5;
+    margin: 0;
+  }
+
+  .lop__slot-empty {
+    border: 1.5px dashed rgba(26,25,23,0.18);
+    background: transparent;
+    box-shadow: none;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(26,25,23,0.32);
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .lop__slot-empty:hover {
+    border-color: #B96A4A;
+    background: rgba(185,106,74,0.05);
+    color: #B96A4A;
+  }
+
+  .lop__photo {
+    position: relative;
+    width: 100%; height: 100%;
+  }
+  .lop__photo .of-garment__texture { position: absolute; inset: 0; }
+  .lop__photo svg { position: absolute; inset: 0; margin: auto; opacity: 0.85; }
+  .lop__chip {
+    position: absolute;
+    bottom: 6px; left: 8px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 8px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(26,25,23,0.55);
+    background: rgba(247,245,241,0.7);
+    backdrop-filter: blur(4px);
+    padding: 2px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    max-width: calc(100% - 28px);
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .lop__chip--dark { color: rgba(247,245,241,0.85); background: rgba(26,25,23,0.4); }
+
+  .lop__clear {
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 20px; height: 20px;
+    border-radius: 999px;
+    background: rgba(247,245,241,0.92);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: #1A1917;
+    opacity: 0;
+    transition: opacity .15s, transform .15s;
+    box-shadow: 0 1px 3px rgba(26,25,23,0.18);
+  }
+  .lop__slot:hover .lop__clear { opacity: 1; }
+  .lop__clear:hover { transform: scale(1.08); }
+
+  /* Palette strip */
+  .lop__palette {
+    padding: 14px 20px 10px;
+    border-top: 1px solid rgba(26,25,23,.06);
+    background: rgba(247,241,225,0.5);
+  }
+  .lop__palette-label {
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #8A847A; margin-bottom: 8px; display: flex; justify-content: space-between;
+  }
+  .lop__palette-row { display: flex; gap: 5px; height: 22px; }
+  .lop__palette-chip {
+    flex: 1;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px rgba(26,25,23,0.08), inset 0 0 0 2px rgba(255,255,255,0.18);
+    transition: flex .35s cubic-bezier(.2,.7,.3,1), background .25s;
+  }
+  .lop__palette-chip--empty {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgba(26,25,23,0.10);
+    border: 1px dashed rgba(26,25,23,0.10);
+    flex: 0.5;
+  }
+
+  /* Footer / save */
+  .lop__foot {
+    padding: 14px 20px 18px;
+    background: #F3EDDD;
+    border-top: 1px solid rgba(26,25,23,.06);
+  }
+  .lop__filled {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 10px;
+    font-size: 11px; color: #1A1917;
+  }
+  .lop__filled-meter {
+    flex: 1; height: 3px; border-radius: 999px;
+    background: rgba(26,25,23,0.08);
+    overflow: hidden;
+  }
+  .lop__filled-meter-fill {
+    height: 100%;
+    background: #B96A4A;
+    transition: width .4s cubic-bezier(.2,.7,.3,1);
+  }
+  .lop__save {
+    width: 100%;
+    padding: 13px 20px;
+    border-radius: 999px;
+    border: none;
+    background: #1A1917;
+    color: #FBFAF7;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all .18s;
+  }
+  .lop__save:hover:not(:disabled) { background: #000; transform: translateY(-1px); }
+  .lop__save:disabled {
+    background: rgba(26,25,23,0.12);
+    color: rgba(26,25,23,0.35);
+    cursor: not-allowed;
+  }
+  .lop__save-hint {
+    font-size: 10px;
+    color: #8A847A;
+    text-align: center;
+    margin-top: 8px;
+    font-style: italic;
+    letter-spacing: 0.02em;
+  }
+
+  /* Demo scaffold */
+  .demo-scene {
+    height: 100%;
+    background: linear-gradient(180deg, #F7F5F1 0%, #EFE9DD 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  .demo-bg {
+    position: absolute; inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(26,25,23,0.025) 0 1px, transparent 1px 24px);
+    pointer-events: none;
+  }
+  .demo-page {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 0;
+  }
+  .demo-main {
+    padding: 40px;
+    overflow: auto;
+  }
+  .demo-side {
+    padding: 40px 24px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .demo-side--sticky {
+    position: sticky; top: 40px;
+  }
+  .demo-h1 {
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-size: 44px; margin: 0; letter-spacing: -.02em; line-height: 1;
+  }
+  .demo-kicker {
+    font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+    color: #8A847A; margin-bottom: 8px;
+  }
+  .demo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 24px;
+  }
+  .demo-pick {
+    background: #FBFAF7;
+    border: 1px solid #E8E4DC;
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .demo-pick:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(26,25,23,.08); }
+  .demo-pick.on {
+    border-color: #B96A4A;
+    box-shadow: 0 0 0 2px rgba(185,106,74,0.25);
+  }
+  .demo-pick__name {
+    padding: 8px 10px;
+    font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .demo-cat-row {
+    display: flex; gap: 8px; margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .demo-cat {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid #E8E4DC;
+    background: transparent;
+    font-size: 12px; font-weight: 500;
+    color: #3F3C37;
+    cursor: pointer;
+  }
+  .demo-cat.on { background: #1A1917; color: #FBFAF7; border-color: #1A1917; }
+
+  /* Mobile bottom-sheet variant */
+  .lop-mobile-frame {
+    width: 390px; height: 720px;
+    border-radius: 32px;
+    background: #1A1917;
+    padding: 8px;
+    box-shadow: 0 30px 60px rgba(26,25,23,.18);
+    margin: 0 auto;
+    position: relative;
+  }
+  .lop-mobile-screen {
+    width: 100%; height: 100%;
+    border-radius: 26px;
+    overflow: hidden;
+    background: #F7F5F1;
+    position: relative;
+  }
+  .lop-mobile-content {
+    padding: 50px 18px 0;
+    height: calc(100% - 240px);
+    overflow: auto;
+  }
+  .lop-mobile-sheet {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    background: #F3EDDD;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -8px 24px rgba(26,25,23,.08);
+    overflow: hidden;
+    transition: height .3s cubic-bezier(.2,.7,.3,1);
+  }
+  .lop-mobile-sheet.collapsed { height: 84px; }
+  .lop-mobile-sheet.expanded { height: 600px; }
+  .lop-mobile-handle {
+    width: 40px; height: 4px; border-radius: 999px;
+    background: rgba(26,25,23,0.18);
+    margin: 8px auto 0;
+  }
+  .lop-mobile-tab {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 22px 16px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script src="data.js"></script>
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="components.jsx"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ─────────────────────────────────────────────
+// LiveOutfitPreview — the component itself
+
+function GarmentPhoto({ item }) {
+  const c = window.OF_GARMENT_COLORS[item.color];
+  const dark = ['ink','black','forest','charcoal','denim'].includes(item.color);
+  return (
+    <div className="lop__photo" style={{ background: c.hex, width: '100%', height: '100%' }}>
+      <div className="of-garment__texture" />
+      <window.GarmentShape cat={item.category} dark={dark} />
+      <div className={'lop__chip' + (dark ? ' lop__chip--dark' : '')}>{item.name}</div>
+    </div>
+  );
+}
+
+function LiveOutfitPreview({ slots, onClear, onPickSlot, name, onName, onSave, recentlyAdded }) {
+  const items = window.OF_SEED_ITEMS;
+  const order = [
+    { id: 'outerwear', label: 'Outerwear' },
+    { id: 'top',       label: 'Top' },
+    { id: 'bottom',    label: 'Bottom' },
+    { id: 'shoes',     label: 'Shoes' },
+    { id: 'accessory', label: 'Accessory' },
+  ];
+  const filledCount = Object.values(slots).filter(Boolean).length;
+  const canSave = filledCount >= 2;
+
+  // Colors for the palette strip
+  const palette = order
+    .map(o => slots[o.id])
+    .filter(Boolean)
+    .map(id => window.OF_GARMENT_COLORS[items.find(i => i.id === id).color]);
+
+  return (
+    <div className="lop">
+      {/* Head */}
+      <div className="lop__head">
+        <div className="lop__kicker">
+          <span className="lop__live-dot" />
+          <span>Live preview</span>
+        </div>
+        <input
+          className="lop__name of-serif"
+          value={name}
+          onChange={e => onName(e.target.value)}
+          placeholder="Untitled outfit"
+        />
+        <div className="lop__sub">{filledCount} of 5 pieces</div>
+      </div>
+
+      {/* Flat-lay stack */}
+      <div className="lop__lay">
+        {order.map(o => {
+          const itemId = slots[o.id];
+          const item = itemId ? items.find(i => i.id === itemId) : null;
+          const cls = `lop__slot lop__slot--${o.id}`
+            + (item ? '' : ' lop__slot-empty')
+            + (recentlyAdded === o.id ? ' lop__slot--anim' : '');
+          if (!item) {
+            return (
+              <div key={o.id} className={cls} onClick={() => onPickSlot(o.id)}>
+                {o.label}
+              </div>
+            );
+          }
+          return (
+            <div key={o.id} className={cls}>
+              <GarmentPhoto item={item} />
+              <button className="lop__clear" onClick={(e) => { e.stopPropagation(); onClear(o.id); }} aria-label={`Clear ${o.label}`}>
+                <window.Icon.X size={10} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Palette */}
+      <div className="lop__palette">
+        <div className="lop__palette-label">
+          <span>Palette</span>
+          <span style={{ fontFamily: 'JetBrains Mono, monospace', textTransform: 'none', letterSpacing: '0.06em' }}>{palette.length} hue{palette.length !== 1 ? 's' : ''}</span>
+        </div>
+        <div className="lop__palette-row">
+          {palette.length === 0 ? (
+            <>
+              <div className="lop__palette-chip lop__palette-chip--empty" />
+              <div className="lop__palette-chip lop__palette-chip--empty" />
+              <div className="lop__palette-chip lop__palette-chip--empty" />
+            </>
+          ) : palette.map((c, i) => (
+            <div key={i} className="lop__palette-chip" style={{ background: c.hex }} title={c.name} />
+          ))}
+        </div>
+      </div>
+
+      {/* Foot */}
+      <div className="lop__foot">
+        <div className="lop__filled">
+          <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{filledCount}/5</span>
+          <div className="lop__filled-meter">
+            <div className="lop__filled-meter-fill" style={{ width: `${(filledCount / 5) * 100}%` }} />
+          </div>
+        </div>
+        <button className="lop__save" disabled={!canSave} onClick={onSave}>
+          {canSave ? 'Save outfit' : `Pick ${2 - filledCount} more piece${filledCount === 1 ? '' : 's'}`}
+          {canSave && <window.Icon.Arrow size={12} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
+// Demo scenes
+
+// A — interactive demo: pick from a wardrobe, see the card update live
+function InteractiveDemo() {
+  const items = window.OF_SEED_ITEMS;
+  const [slots, setSlots] = useState({ outerwear: null, top: 'i2', bottom: 'i5', shoes: null, accessory: null });
+  const [name, setName] = useState('Studio Monday');
+  const [activeCat, setActiveCat] = useState('top');
+  const [recent, setRecent] = useState(null);
+
+  const pick = (id, cat) => {
+    setSlots(prev => ({ ...prev, [cat]: id }));
+    setRecent(cat);
+    setTimeout(() => setRecent(null), 600);
+  };
+  const clear = (cat) => setSlots(prev => ({ ...prev, [cat]: null }));
+
+  const cats = window.OF_CATEGORIES;
+  const filtered = items.filter(i => i.category === activeCat);
+
+  return (
+    <div className="demo-scene">
+      <div className="demo-bg" />
+      <div className="demo-page">
+        <div className="demo-main">
+          <div className="demo-kicker">Wardrobe</div>
+          <h1 className="demo-h1">Pick · click to fill slots</h1>
+          <div className="demo-cat-row">
+            {cats.map(c => (
+              <button key={c.id} className={'demo-cat' + (activeCat === c.id ? ' on' : '')} onClick={() => setActiveCat(c.id)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="demo-grid">
+            {filtered.map(item => {
+              const isOn = slots[item.category] === item.id;
+              return (
+                <div key={item.id} className={'demo-pick' + (isOn ? ' on' : '')} onClick={() => pick(item.id, item.category)}>
+                  <window.Garment item={item} small />
+                  <div className="demo-pick__name">{item.name}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="demo-side">
+          <div className="demo-side--sticky">
+            <LiveOutfitPreview
+              slots={slots}
+              name={name}
+              onName={setName}
+              onClear={clear}
+              onPickSlot={(cat) => setActiveCat(cat)}
+              onSave={() => alert('Saved: ' + name)}
+              recentlyAdded={recent}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// B — three states side by side
+function StatesDemo() {
+  const [a] = useState({ outerwear: null, top: null, bottom: null, shoes: null, accessory: null });
+  const [b] = useState({ outerwear: null, top: 'i3', bottom: 'i6', shoes: null, accessory: null });
+  const [c] = useState({ outerwear: 'i12', top: 'i4', bottom: 'i7', shoes: 'i9', accessory: 'i15' });
+  return (
+    <div className="demo-scene" style={{ padding: 32, overflow: 'auto' }}>
+      <div className="demo-bg" />
+      <div style={{ display: 'flex', gap: 28, justifyContent: 'center', position: 'relative' }}>
+        <div>
+          <div className="demo-kicker">Empty</div>
+          <LiveOutfitPreview slots={a} name="" onName={() => {}} onClear={() => {}} onPickSlot={() => {}} onSave={() => {}} />
+        </div>
+        <div>
+          <div className="demo-kicker">In progress · 2 picks</div>
+          <LiveOutfitPreview slots={b} name="Sunday market" onName={() => {}} onClear={() => {}} onPickSlot={() => {}} onSave={() => {}} />
+        </div>
+        <div>
+          <div className="demo-kicker">Complete · ready to save</div>
+          <LiveOutfitPreview slots={c} name="Studio Monday" onName={() => {}} onClear={() => {}} onPickSlot={() => {}} onSave={() => {}} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// C — mobile bottom sheet variant
+function MobileDemo() {
+  const [expanded, setExpanded] = useState(true);
+  const [slots, setSlots] = useState({ outerwear: 'i12', top: 'i4', bottom: 'i7', shoes: null, accessory: null });
+  const filled = Object.values(slots).filter(Boolean).length;
+  return (
+    <div className="demo-scene" style={{ padding: 32, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+      <div className="demo-bg" />
+      <div className="lop-mobile-frame">
+        <div className="lop-mobile-screen">
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, padding: '14px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, fontWeight: 600, fontFamily: '-apple-system, sans-serif' }}>
+            <span>9:41</span>
+            <span>OUTFITERS</span>
+          </div>
+          <div className="lop-mobile-content">
+            <div style={{ fontFamily: 'Instrument Serif, serif', fontSize: 32, marginBottom: 12 }}>Wardrobe</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              {window.OF_SEED_ITEMS.slice(0, 6).map(item => (
+                <div key={item.id} style={{ background: '#FBFAF7', borderRadius: 10, overflow: 'hidden', border: '1px solid #E8E4DC' }}>
+                  <window.Garment item={item} small />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={'lop-mobile-sheet ' + (expanded ? 'expanded' : 'collapsed')}>
+            <div className="lop-mobile-handle" />
+            <div className="lop-mobile-tab" onClick={() => setExpanded(!expanded)}>
+              <div>
+                <div style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#8A847A', fontWeight: 500 }}>
+                  Live preview
+                </div>
+                <div style={{ fontFamily: 'Instrument Serif, serif', fontSize: 22, lineHeight: 1.1, marginTop: 2 }}>
+                  Sunday market
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontSize: 11, color: '#8A847A', fontVariantNumeric: 'tabular-nums' }}>{filled}/5</span>
+                <div style={{ width: 28, height: 28, borderRadius: 999, background: 'rgba(26,25,23,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .25s' }}>
+                  <window.Icon.Chevron size={12} />
+                </div>
+              </div>
+            </div>
+            {expanded && (
+              <div style={{ padding: '0 12px 12px' }}>
+                <LiveOutfitPreview
+                  slots={slots}
+                  name="Sunday market"
+                  onName={() => {}}
+                  onClear={(cat) => setSlots(prev => ({ ...prev, [cat]: null }))}
+                  onPickSlot={() => {}}
+                  onSave={() => {}}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// D — anatomy callout
+function AnatomyDemo() {
+  const slots = { outerwear: 'i12', top: 'i4', bottom: 'i7', shoes: 'i9', accessory: 'i15' };
+  return (
+    <div className="demo-scene" style={{ padding: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      <div className="demo-bg" />
+      <div style={{ position: 'relative' }}>
+        <LiveOutfitPreview slots={slots} name="Studio Monday" onName={() => {}} onClear={() => {}} onPickSlot={() => {}} onSave={() => {}} />
+
+        {/* Annotations */}
+        {[
+          { label: 'Live indicator + kicker', x: -180, y: 30, lineX: 180 },
+          { label: 'Editable serif name', x: 350, y: 60, lineX: 0 },
+          { label: 'Outerwear · largest', x: -220, y: 160, lineX: 220 },
+          { label: 'Accessory · circle, offset right', x: 350, y: 250, lineX: 0 },
+          { label: 'Shoes · slim, rotated', x: -200, y: 360, lineX: 200 },
+          { label: 'Auto palette from items', x: 350, y: 480, lineX: 0 },
+          { label: 'Save · disabled until 2+', x: 350, y: 580, lineX: 0 },
+        ].map((a, i) => (
+          <div key={i} style={{
+            position: 'absolute',
+            left: a.x, top: a.y,
+            width: 200,
+            fontFamily: 'JetBrains Mono, monospace',
+            fontSize: 10,
+            letterSpacing: '0.04em',
+            color: '#8A847A',
+            textAlign: a.x < 0 ? 'right' : 'left',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexDirection: a.x < 0 ? 'row' : 'row-reverse',
+          }}>
+            <span>{a.label}</span>
+            <span style={{ width: 40, height: 1, background: '#B96A4A' }} />
+            <span style={{ width: 5, height: 5, borderRadius: 999, background: '#B96A4A' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────
+function Root() {
+  const { DesignCanvas, DCSection, DCArtboard, DCPostIt } = window;
+  return (
+    <DesignCanvas>
+      <DCSection id="live" title="Live Outfit Preview · interactive" subtitle="Click items in the left wardrobe to fill slots — preview updates with a fade-in. Hover a filled slot to see the × clear button. Edit the outfit name inline.">
+        <DCArtboard id="interactive" label="Live · click to try" width={1200} height={820}>
+          <InteractiveDemo />
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="states" title="Three states" subtitle="Empty · in-progress · complete. Save button gates at ≥ 2 filled slots. Palette fills in as items arrive.">
+        <DCArtboard id="states" label="Empty → In-progress → Complete" width={1200} height={820}>
+          <StatesDemo />
+        </DCArtboard>
+      </DCSection>
+
+      <DCSection id="responsive" title="Responsive variants" subtitle="Desktop: fixed right-side panel ~320px. Mobile: collapsible bottom sheet with a tap-to-expand tab.">
+        <DCArtboard id="mobile" label="Mobile · bottom sheet (expanded + collapsed)" width={1200} height={820}>
+          <MobileDemo />
+        </DCArtboard>
+        <DCArtboard id="anatomy" label="Anatomy" width={1200} height={820}>
+          <AnatomyDemo />
+        </DCArtboard>
+      </DCSection>
+
+      <DCPostIt top={40} left={40}>
+        Live Outfit Preview
+        {'\n\n'}
+        Flat-lay stack with subtle rotation per slot — feels like clothes laid on linen, not a clinical grid.
+        {'\n\n'}
+        · Outerwear largest, accessory smallest + circle
+        · Slight overlap (negative margin) reads as stacked
+        · Each slot rotates 1–4° for the moodboard feel
+        · Auto palette strip from filled item colors
+        · Save gates at ≥ 2 slots filled
+        · Inline editable serif name (Instrument Serif)
+        · Bottom-sheet variant for mobile
+      </DCPostIt>
+    </DesignCanvas>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+</script>
+</body>
+</html>
